@@ -51,12 +51,16 @@ Open your computer terminal and paste the command below:
 
 ---
 
-### Option 2: USB Flash Drive (No Computer Terminal Needed)
+### Option 2: USB Flash Drive Setup
 
 1. Download [`pch-revive-usb.zip`](https://github.com/sdoolman/pch-toolkit/releases/latest/download/pch-revive-usb.zip) from the latest release.
-2. Extract the files directly to any standard USB flash drive (FAT32 or NTFS).
+2. Extract the files directly to the root of any standard USB flash drive (FAT32 or NTFS).
 3. Plug the USB flash drive into your Popcorn Hour and turn it on.
-4. The device will automatically run the setup on startup.
+4. **1-Time Kickstart:** Connect once via Telnet (`telnet <YOUR_PCH_IP>`) and run:
+   ```bash
+   sh /share/start_app.sh
+   ```
+   *This automatically registers `pch-toolkit` as a native Syabas NMT application. From this moment forward, Dropbear SSH and Web Remote start **100% automatically on every reboot** without needing Telnet again!*
 
 ---
 
@@ -87,6 +91,20 @@ ssh root@<YOUR_PCH_IP>
 ```
 * **Clean Environment:** Automatically loads modern command paths and aliases for `nano`, `curl`, `busybox`, and `python`.
 * **Auto-Logout Safety:** Sessions automatically disconnect after 1 hour of inactivity (`TMOUT=3600`) so connections don't get stuck in the background.
+
+---
+
+## 🔄 Autostart & Service Management
+
+Stock Syabas firmware does not auto-execute arbitrary scripts on bare boot. Instead, `pch-toolkit` integrates natively into the **Syabas NMT Application subsystem** (`/share/Apps/pch-toolkit/`):
+
+* 🚀 **Automatic Boot:** On every cold boot or reboot, the Syabas NMT daemon loader automatically runs `/share/Apps/pch-toolkit/daemon.sh start`.
+* 🛡️ **Conflict-Free:** Automatically detects and purges conflicting, memory-heavy legacy packages (such as CSI's `openssh-server` which consumes ~20 MB RAM) to guarantee Dropbear owns Port 22 with ultra-low memory (~1.5 MB).
+* 🎛️ **Service Controls:** You can control services anytime over SSH:
+  ```bash
+  /share/Apps/pch-toolkit/daemon.sh {status|start|stop|restart}
+  ```
+* 📖 **Read the Full Deep-Dive:** See [docs/autostart-and-services.md](docs/autostart-and-services.md) for architecture details, NMT app manifests, and troubleshooting.
 
 ---
 

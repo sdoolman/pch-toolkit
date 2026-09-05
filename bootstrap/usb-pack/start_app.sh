@@ -8,8 +8,11 @@ mount -t devpts devpts /dev/pts 2>/dev/null || true
 chmod 666 /dev/tty /dev/ptmx /dev/console 2>/dev/null || true
 chmod 666 /dev/pts/* 2>/dev/null || true
 
-# 1. Kill bloatware legacy daemons
-killall -9 transmission-daemon smbd nmbd upnpapp mDNSResponderPosix mDNSNetMonitor 2>/dev/null || true
+# 1. Kill bloatware & legacy conflicting daemons
+killall -9 sshd transmission-daemon smbd nmbd upnpapp mDNSResponderPosix mDNSNetMonitor 2>/dev/null || true
+if [ -d /share/Apps/openssh ]; then
+    rm -rf /share/Apps/openssh 2>/dev/null || true
+fi
 
 # 2. Install new binaries from USB / Storage
 for pkg in busybox curl nano jq python pch_remote pch_stremio pch_daemon; do
@@ -64,3 +67,40 @@ fi
 
 # 8. Background Watchdog: clean orphaned subshells
 (while true; do sleep 600; for p in $(ps -o pid,ppid,comm | awk '$2=="1" && $3=="sh" && $1!="1" && $1!="1302" && $1!="1435" {print $1}'); do kill -9 $p 2>/dev/null || true; done; done) >/dev/null 2>&1 &
+
+# 9. Register as Native NMT Application for persistent auto-start on boot
+if [ -d /share/Apps ] && [ ! -f /share/Apps/pch-toolkit/appinfo.json ]; then
+    mkdir -p /share/Apps/pch-toolkit
+    cat << 'EOF' > /share/Apps/pch-toolkit/appinfo.json
+{
+    appinfo_format="1",
+    name="pch-toolkit",
+    version="1.0.6",
+    enabled="1",
+    daemon_script="daemon.sh"
+}
+EOF
+    cat << 'EOF' > /share/Apps/pch-toolkit/daemon.sh
+#!/bin/sh
+# Popcorn Hour NMT Daemon for pch-toolkit
+case "$1" in
+    start)
+        [ -f /share/start_app.sh ] && sh /share/start_app.sh >/dev/null 2>&1 &
+        ;;
+    stop)
+        killall -9 dropbear pch_remote pch_stremio 2>/dev/null || true
+        ;;
+    restart)
+        $0 stop
+        sleep 1
+        $0 start
+        ;;
+    status)
+        ps | grep -E "dropbear|pch_remote" | grep -v grep
+        ;;
+esac
+exit 0
+EOF
+    chmod 755 /share/Apps/pch-toolkit/daemon.sh
+    chmod 644 /share/Apps/pch-toolkit/appinfo.json
+fi

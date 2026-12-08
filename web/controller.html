@@ -175,6 +175,76 @@
         }
         .btn-setup:hover { background: rgba(59, 130, 246, 0.35); }
 
+        .btn-wake {
+            background: rgba(34, 197, 94, 0.18);
+            color: #86efac;
+            border: 1px solid rgba(34, 197, 94, 0.4);
+        }
+        .btn-wake:hover { background: rgba(34, 197, 94, 0.32); }
+
+        .btn-standby {
+            background: rgba(234, 179, 8, 0.18);
+            color: #fde047;
+            border: 1px solid rgba(234, 179, 8, 0.4);
+        }
+        .btn-standby:hover { background: rgba(234, 179, 8, 0.32); }
+
+        .btn-linux {
+            background: rgba(168, 85, 247, 0.2);
+            color: #d8b4fe;
+            border: 1px solid rgba(168, 85, 247, 0.45);
+        }
+        .btn-linux:hover { background: rgba(168, 85, 247, 0.35); }
+
+        .system-panel {
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .system-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .os-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.18);
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.3);
+        }
+        .os-pill.stock {
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+            border-color: rgba(59, 130, 246, 0.45);
+        }
+        .os-pill.linux49 {
+            background: rgba(168, 85, 247, 0.22);
+            color: #e9d5ff;
+            border-color: rgba(168, 85, 247, 0.5);
+        }
+        .os-pill.offline {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.4);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
         .grid-3 {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -290,6 +360,26 @@
             <input type="text" id="deviceIp" placeholder="e.g. 192.168.1.4" spellcheck="false" autocomplete="off">
         </div>
 
+        <!-- Power & OS Switcher Panel -->
+        <div class="system-panel">
+            <div class="system-panel-header">
+                <span>Power &amp; OS Control</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span id="osPill" class="os-pill">Checking...</span>
+                    <button class="btn" style="padding:3px 8px;font-size:0.72rem;border-radius:8px;" onclick="refreshStatus()" title="Refresh OS Status">&#8635;</button>
+                </div>
+            </div>
+            <div class="grid-3">
+                <button class="btn btn-wake" onclick="sendPower('on')" title="Wake from Network Standby (White LED)">Wake</button>
+                <button class="btn btn-standby" onclick="sendPower('standby')" title="Network Standby (Amber/Red LED, wakeable via LAN)">Standby</button>
+                <button class="btn btn-power" onclick="sendPower('off')" title="Deep Power-Off (~1W Solid Red LED, wakes via IR/button)">Deep Off</button>
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-linux" onclick="switchOS('linux49')" title="In-RAM kjump to Modern Linux 4.9">Boot Linux 4.9</button>
+                <button class="btn btn-setup" onclick="switchOS('stock')" title="Clean warm reboot back to Stock Syabas OS">Stock OS</button>
+            </div>
+        </div>
+
         <!-- Top System Row -->
         <div class="grid-3">
             <button class="btn btn-power" onclick="sendCmd('power')">Power</button>
@@ -352,6 +442,7 @@
     <script>
         const ipInput = document.getElementById('deviceIp');
         const statusDot = document.getElementById('statusDot');
+        const osPill = document.getElementById('osPill');
         const toast = document.getElementById('toast');
         let toastTimeout = null;
 
@@ -360,6 +451,9 @@
         if (savedIp) {
             ipInput.value = savedIp;
             statusDot.className = 'status-badge connected';
+            refreshStatus();
+        } else {
+            osPill.textContent = 'Enter IP';
         }
 
         // Store user-entered IP on input
@@ -371,6 +465,8 @@
             } else {
                 localStorage.removeItem('pch_remote_ip');
                 statusDot.className = 'status-badge';
+                osPill.className = 'os-pill';
+                osPill.textContent = 'Enter IP';
             }
         });
 
@@ -378,7 +474,126 @@
             toast.textContent = msg;
             toast.classList.add('show');
             clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => toast.classList.remove('show'), 1500);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        async function refreshStatus() {
+            const ip = ipInput.value.trim();
+            if (!ip) return;
+            osPill.className = 'os-pill';
+            osPill.textContent = 'Checking...';
+
+            // 1. Check Modern Linux 4.9 Control CGI (:8080/cgi-bin/ctl)
+            try {
+                const ctrl = new AbortController();
+                const t = setTimeout(() => ctrl.abort(), 2000);
+                const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=status', { mode: 'cors', signal: ctrl.signal });
+                clearTimeout(t);
+                if (res.ok) {
+                    const data = await res.json();
+                    statusDot.className = 'status-badge connected';
+                    osPill.className = 'os-pill linux49';
+                    osPill.textContent = 'Linux ' + (data.kernel || '4.9');
+                    return 'linux49';
+                }
+            } catch (e) {}
+
+            // 2. Check Stock Syabas OS DavidBox API (:8008)
+            try {
+                const ctrl2 = new AbortController();
+                const t2 = setTimeout(() => ctrl2.abort(), 2000);
+                await fetch('http://' + ip + ':8008/system?arg0=get_firmware_version', { mode: 'no-cors', signal: ctrl2.signal });
+                clearTimeout(t2);
+                statusDot.className = 'status-badge connected';
+                osPill.className = 'os-pill stock';
+                osPill.textContent = 'Stock OS';
+                return 'stock';
+            } catch (e2) {
+                statusDot.className = 'status-badge error';
+                osPill.className = 'os-pill offline';
+                osPill.textContent = 'Offline / Deep Off';
+                return 'offline';
+            }
+        }
+
+        async function sendPower(mode) {
+            const ip = ipInput.value.trim();
+            if (!ip) {
+                showToast('Please enter your Popcorn Hour IP');
+                ipInput.focus();
+                return;
+            }
+            if (mode === 'off' && !confirm('Deep Power-Off cuts Ethernet (~1W Red LED). You will need the IR remote or front button to wake it. Continue?')) {
+                return;
+            }
+            statusDot.className = 'status-badge sending';
+            const keyMap = { on: 'power_on', standby: 'suspend', off: 'power_off' };
+            const labelMap = { on: 'Wake (LED White)', standby: 'Standby (LED Amber/Red)', off: 'Deep Power-Off (Red LED)' };
+
+            // If currently on Linux 4.9 and user requested standby/off, warm-reboot to Stock OS first
+            if (mode !== 'on' && osPill.classList.contains('linux49')) {
+                try {
+                    const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
+                    if (res.ok) {
+                        statusDot.className = 'status-badge connected';
+                        showToast('Rebooting Linux 4.9 -> Stock OS (~25s)...');
+                        setTimeout(refreshStatus, 28000);
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            // Direct DavidBox :8008 API (no daemon needed on PCH)
+            try {
+                await fetch('http://' + ip + ':8008/system?arg0=send_key&arg1=' + encodeURIComponent(keyMap[mode]), { mode: 'no-cors' });
+                statusDot.className = 'status-badge connected';
+                showToast(labelMap[mode]);
+                setTimeout(refreshStatus, 3000);
+            } catch (e2) {
+                statusDot.className = 'status-badge error';
+                showToast('Failed to reach ' + ip + ':8008');
+            }
+        }
+
+        async function switchOS(target) {
+            const ip = ipInput.value.trim();
+            if (!ip) {
+                showToast('Please enter your Popcorn Hour IP');
+                ipInput.focus();
+                return;
+            }
+            const promptMsg = target === 'linux49'
+                ? 'Boot Modern Linux 4.9 in RAM via kjump.ko? (Non-destructive; returns to Stock OS on reboot)'
+                : 'Warm-reboot from Linux 4.9 back to Stock Syabas OS? (~25s)';
+            if (!confirm(promptMsg)) return;
+
+            statusDot.className = 'status-badge sending';
+            if (target === 'stock') {
+                try {
+                    const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
+                    if (res.ok) {
+                        statusDot.className = 'status-badge connected';
+                        showToast('Rebooting to Stock OS (~25s)...');
+                        setTimeout(refreshStatus, 28000);
+                        return;
+                    }
+                } catch (err) {}
+                statusDot.className = 'status-badge error';
+                showToast('Linux 4.9 (:8080) not reachable on ' + ip);
+                return;
+            }
+
+            // Boot Linux 4.9 directly via Stock OS DavidBox :8008 API
+            const cmd = 'killall -9 syb_framework gaya nmbd smbd upnpd transmission-daemon 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null || true; insmod /share/kjump.ko && echo load > /proc/kjump && sleep 1 && echo 1 > /proc/kjump';
+            try {
+                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(cmd) + '&arg2=4896', { mode: 'no-cors' });
+                statusDot.className = 'status-badge connected';
+                showToast('Booting Linux 4.9 (~9s)...');
+                setTimeout(refreshStatus, 11000);
+            } catch (e2) {
+                statusDot.className = 'status-badge error';
+                showToast('Failed to reach Stock OS (:8008) on ' + ip);
+            }
         }
 
         async function sendCmd(key) {

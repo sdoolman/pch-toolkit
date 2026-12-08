@@ -723,7 +723,7 @@
 
                 applyBoardState('transitioning', 'Booting Linux 4.9...');
                 showToast('Verified in RAM! Jumping to Linux 4.9 (~15s)...');
-                const jumpCmd = "(trap '' HUP; sleep 1; ln -sfn /tmp/netboot /share; killall -9 gaya nmbd smbd upnpd transmission-daemon syb_framework 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null; insmod /share/kjump.ko && echo load > /proc/kjump && grep -q 'Status: LOADED' /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
+                const jumpCmd = "(sleep 1; rm -f /share; ln -s /tmp/netboot /share; killall -9 gaya nmbd smbd upnpd transmission-daemon 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; insmod /share/kjump.ko 2>/dev/null; echo load > /proc/kjump && grep -q 'Status: LOADED' /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
                 await oob(jumpCmd);
                 scheduleNextPoll();
             } catch (e2) {

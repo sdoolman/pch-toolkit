@@ -322,24 +322,38 @@
             margin-left: 2px;
         }
 
-        .toast {
-            position: fixed;
-            bottom: 20px;
-            background: rgba(15, 23, 42, 0.9);
-            border: 1px solid rgba(59, 130, 246, 0.4);
-            color: #fff;
-            padding: 8px 18px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            opacity: 0;
-            transform: translateY(10px);
-            transition: all 0.2s ease;
-            pointer-events: none;
+        .progress-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
         }
-        .toast.show {
-            opacity: 1;
-            transform: translateY(0);
+        .progress-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            min-height: 16px;
         }
+        .progress-meta.ok { color: #86efac; }
+        .progress-meta.err { color: #fca5a5; }
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3b82f6, #a855f7);
+            border-radius: 999px;
+            transition: width 0.25s ease, background 0.25s ease;
+        }
+        .progress-fill.ok { background: var(--green); }
+        .progress-fill.err { background: var(--red); }
 
         .kbd-guide {
             font-size: 0.74rem;
@@ -388,6 +402,15 @@
             <div class="grid-2">
                 <button class="btn btn-linux" data-requires="stock" onclick="switchOS('linux49')" title="In-RAM kjump to Modern Linux 4.9">Boot Linux 4.9</button>
                 <button class="btn btn-setup" data-requires="linux49" onclick="switchOS('stock')" title="Clean warm reboot back to Stock Syabas OS">Stock OS</button>
+            </div>
+            <div class="progress-wrap">
+                <div id="progressMeta" class="progress-meta">
+                    <span id="progressText">Ready</span>
+                    <span id="progressPct"></span>
+                </div>
+                <div class="progress-track">
+                    <div id="progressFill" class="progress-fill"></div>
+                </div>
             </div>
         </div>
 
@@ -448,19 +471,45 @@
         </div>
     </div>
 
-    <div id="toast" class="toast">Command Sent</div>
-
     <script>
         const ipInput = document.getElementById('deviceIp');
         const statusDot = document.getElementById('statusDot');
         const osPill = document.getElementById('osPill');
-        const toast = document.getElementById('toast');
-        let toastTimeout = null;
+        const progressMeta = document.getElementById('progressMeta');
+        const progressText = document.getElementById('progressText');
+        const progressPct = document.getElementById('progressPct');
+        const progressFill = document.getElementById('progressFill');
+        let progressResetTimer = null;
         let currentState = 'unknown'; // 'stock' | 'linux49' | 'offline' | 'transitioning' | 'unknown'
         let transitionTarget = null;
+        let transitionStart = 0;
         let transitionUntil = 0;
         let pollTimer = null;
         let pollInFlight = false;
+
+        function setProgress(text, pct, tone) {
+            clearTimeout(progressResetTimer);
+            progressText.textContent = text || 'Ready';
+            progressPct.textContent = (typeof pct === 'number') ? Math.round(pct) + '%' : '';
+            progressFill.style.width = (typeof pct === 'number') ? Math.max(0, Math.min(100, pct)) + '%' : '0%';
+            progressMeta.className = 'progress-meta' + (tone ? ' ' + tone : '');
+            progressFill.className = 'progress-fill' + (tone ? ' ' + tone : '');
+            if (tone === 'ok' || tone === 'err') {
+                progressResetTimer = setTimeout(() => {
+                    if (currentState !== 'transitioning') {
+                        progressText.textContent = 'Ready';
+                        progressPct.textContent = '';
+                        progressFill.style.width = '0%';
+                        progressMeta.className = 'progress-meta';
+                        progressFill.className = 'progress-fill';
+                    }
+                }, 3500);
+            }
+        }
+
+        function showToast(msg) {
+            setProgress(msg, null, '');
+        }
 
         function applyBoardState(state, label) {
             currentState = state;
@@ -540,13 +589,6 @@
             }
         });
 
-        function showToast(msg) {
-            toast.textContent = msg;
-            toast.classList.add('show');
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2500);
-        }
-
         async function refreshStatus() {
             const ip = ipInput.value.trim();
             if (!ip || pollInFlight) return;
@@ -563,8 +605,10 @@
                 if (res.ok) {
                     const data = await res.json();
                     if (!inTransition || transitionTarget === 'linux49') {
+                        const wasBooting = (transitionTarget === 'linux49');
                         transitionTarget = null;
                         applyBoardState('linux49', 'Linux ' + (data.kernel || '4.9'));
+                        if (wasBooting) setProgress('Linux 4.9 online!', 100, 'ok');
                     }
                     pollInFlight = false;
                     scheduleNextPoll();
@@ -579,8 +623,10 @@
                 await fetch('http://' + ip + ':8008/system?arg0=get_firmware_version', { mode: 'no-cors', signal: ctrl2.signal });
                 clearTimeout(t2);
                 if (!inTransition || transitionTarget === 'stock') {
+                    const wasRebooting = (transitionTarget === 'stock');
                     transitionTarget = null;
                     applyBoardState('stock', 'Stock OS');
+                    if (wasRebooting) setProgress('Stock OS online!', 100, 'ok');
                 }
                 pollInFlight = false;
                 scheduleNextPoll();
@@ -589,7 +635,13 @@
 
             // 3. Unreachable (either mid-reboot or Deep Off)
             if (inTransition) {
-                applyBoardState('transitioning', transitionTarget === 'linux49' ? 'Booting Linux 4.9...' : 'Rebooting to Stock OS...');
+                const elapsed = Math.max(0, Date.now() - transitionStart);
+                const expected = (transitionTarget === 'linux49') ? 20000 : 28000;
+                const basePct = (transitionTarget === 'linux49') ? 80 : 20;
+                const livePct = Math.min(97, basePct + (elapsed / expected) * (97 - basePct));
+                const msg = (transitionTarget === 'linux49') ? 'Waiting for Linux 4.9...' : 'Waiting for Stock OS...';
+                applyBoardState('transitioning', msg);
+                setProgress(msg, livePct, '');
             } else {
                 transitionTarget = null;
                 applyBoardState('offline', 'Offline / Deep Off');
@@ -601,69 +653,63 @@
         async function sendPower(mode) {
             const ip = ipInput.value.trim();
             if (!ip) {
-                showToast('Please enter your Popcorn Hour IP');
+                setProgress('Enter Popcorn Hour IP first', 0, 'err');
                 ipInput.focus();
-                return;
-            }
-            if (mode === 'off' && !confirm('Deep Power-Off cuts Ethernet (~1W Red LED). You will need the IR remote or front button to wake it. Continue?')) {
                 return;
             }
             statusDot.className = 'status-badge sending';
             const keyMap = { on: 'power_on', standby: 'suspend', off: 'power_off' };
-            const labelMap = { on: 'Wake (LED White)', standby: 'Standby (LED Amber/Red)', off: 'Deep Power-Off (Red LED)' };
+            const labelMap = { on: 'Wake sent (LED White)', standby: 'Standby sent (LED Amber/Red)', off: 'Deep Power-Off sent (Red LED)' };
 
-            // If currently on Linux 4.9 and user requested standby/off, warm-reboot to Stock OS first
             if (mode !== 'on' && currentState === 'linux49') {
                 try {
                     const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
                     if (res.ok) {
                         transitionTarget = 'stock';
+                        transitionStart = Date.now();
                         transitionUntil = Date.now() + 45000;
                         applyBoardState('transitioning', 'Rebooting to Stock OS...');
-                        showToast('Rebooting Linux 4.9 -> Stock OS (~25s)...');
+                        setProgress('Rebooting Linux 4.9 -> Stock OS...', 20, '');
                         scheduleNextPoll();
                         return;
                     }
                 } catch (e) {}
             }
 
-            // Direct DavidBox :8008 API (no daemon needed on PCH)
             try {
                 await fetch('http://' + ip + ':8008/system?arg0=send_key&arg1=' + encodeURIComponent(keyMap[mode]), { mode: 'no-cors' });
                 statusDot.className = 'status-badge connected';
-                showToast(labelMap[mode]);
+                setProgress(labelMap[mode], 100, 'ok');
                 setTimeout(refreshStatus, 2500);
             } catch (e2) {
                 statusDot.className = 'status-badge error';
-                showToast('Failed to reach ' + ip + ':8008');
+                setProgress('Failed to reach ' + ip + ':8008', 100, 'err');
             }
         }
 
         async function switchOS(target) {
             const ip = ipInput.value.trim();
             if (!ip) {
-                showToast('Please enter your Popcorn Hour IP');
+                setProgress('Enter Popcorn Hour IP first', 0, 'err');
                 ipInput.focus();
                 return;
             }
-            const promptMsg = target === 'linux49'
-                ? 'Boot Modern Linux 4.9 in RAM via kjump.ko? (Non-destructive; returns to Stock OS on reboot)'
-                : 'Warm-reboot from Linux 4.9 back to Stock Syabas OS? (~25s)';
-            if (!confirm(promptMsg)) return;
 
             if (target === 'stock') {
                 try {
+                    setProgress('Triggering warm reboot to Stock OS...', 15, '');
                     const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
                     if (res.ok) {
                         transitionTarget = 'stock';
+                        transitionStart = Date.now();
                         transitionUntil = Date.now() + 45000;
                         applyBoardState('transitioning', 'Rebooting to Stock OS...');
-                        showToast('Rebooting to Stock OS (~25s)...');
+                        setProgress('Waiting for Stock OS...', 25, '');
                         scheduleNextPoll();
                         return;
                     }
                 } catch (err) {}
-                showToast('Linux 4.9 (:8080) not reachable on ' + ip);
+                setProgress('Linux 4.9 (:8080) not reachable', 100, 'err');
                 return;
             }
 
@@ -677,9 +723,10 @@
 
             try {
                 transitionTarget = 'linux49';
+                transitionStart = Date.now();
                 transitionUntil = Date.now() + 55000;
-                applyBoardState('transitioning', 'Fetching kernel...');
-                showToast('Downloading kjump.ko & vmlinux.bin...');
+                applyBoardState('transitioning', 'Booting Linux 4.9...');
+                setProgress('Fetching kjump.ko & vmlinux.bin...', 10, '');
 
                 const [kjumpRes, vmlRes] = await Promise.all([
                     fetch('./boot/kjump.ko'),
@@ -693,10 +740,12 @@
                     vmlRes.arrayBuffer()
                 ]);
 
-                applyBoardState('transitioning', 'Starting RAM receiver...');
+                setProgress('Starting RAM receiver...', 18, '');
                 await oob('killall rx 2>/dev/null; rm -rf /tmp/netboot /tmp/rx /tmp/rx.gz; mkdir -p /tmp/netboot');
 
                 const chunkBytes = 160;
+                const totalChunks = Math.ceil(RX_GZ_HEX.length / (chunkBytes * 2));
+                let chunkIdx = 0;
                 for (let i = 0; i < RX_GZ_HEX.length; i += chunkBytes * 2) {
                     let oct = '';
                     const slice = RX_GZ_HEX.slice(i, i + chunkBytes * 2);
@@ -706,30 +755,31 @@
                     }
                     const op = (i === 0) ? '>' : '>>';
                     await oob("printf '" + oct + "' " + op + ' /tmp/rx.gz');
+                    chunkIdx++;
+                    setProgress('Bootstrapping receiver (' + chunkIdx + '/' + totalChunks + ')...', 20 + (chunkIdx / totalChunks) * 28, '');
                 }
                 await oob('/bin/busybox gunzip -c /tmp/rx.gz > /tmp/rx && chmod 755 /tmp/rx && /tmp/rx >/dev/null 2>&1 &');
                 await new Promise(r => setTimeout(r, 900));
 
-                applyBoardState('transitioning', 'Uploading kjump.ko...');
+                setProgress('Uploading kjump.ko (16 KB)...', 55, '');
                 const r1 = await fetch('http://' + ip + ':9090/kjump.ko', { method: 'POST', mode: 'cors', body: kjumpBuf });
                 if (!r1.ok) throw new Error('kjump.ko upload failed');
 
-                applyBoardState('transitioning', 'Uploading Linux 4.9 (7.5 MB)...');
-                showToast('Relaying Linux 4.9 to A-210 RAM...');
+                setProgress('Uploading Linux 4.9 (7.5 MB)...', 68, '');
                 const r2 = await fetch('http://' + ip + ':9090/vmlinux.bin', { method: 'POST', mode: 'cors', body: vmlBuf });
                 if (!r2.ok) throw new Error('vmlinux.bin upload failed');
 
                 await fetch('http://' + ip + ':9090/quit', { method: 'POST', mode: 'cors', body: '' }).catch(() => {});
 
-                applyBoardState('transitioning', 'Booting Linux 4.9...');
-                showToast('Verified in RAM! Jumping to Linux 4.9 (~15s)...');
+                transitionStart = Date.now();
+                setProgress('Jumping to Linux 4.9 (Gate 2 verified)...', 80, '');
                 const jumpCmd = "(sleep 1; rm -f /share; ln -s /tmp/netboot /share; killall -9 gaya nmbd smbd upnpd transmission-daemon 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; insmod /share/kjump.ko 2>/dev/null; echo load > /proc/kjump && grep -q 'Status: LOADED' /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
                 await oob(jumpCmd);
                 scheduleNextPoll();
             } catch (e2) {
                 transitionTarget = null;
                 applyBoardState('stock', 'Stock OS');
-                showToast('Boot failed: ' + (e2.message || 'Check insecure content permission'));
+                setProgress('Boot failed: ' + (e2.message || 'Check insecure content'), 100, 'err');
                 scheduleNextPoll();
             }
         }

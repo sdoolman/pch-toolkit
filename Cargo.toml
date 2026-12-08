@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "crates/pch-remote",
     "crates/pch-stremio"
 ]
 resolver = "2"

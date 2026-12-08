@@ -18,7 +18,7 @@ These classic media players still have great video hardware that plays 1080p mov
 
 | Tool | What it does | Size |
 | :--- | :--- | :--- |
-| **📱 `pch_remote`** | Lightweight **Web Remote Daemon** (port 7000) written in memory-safe Rust. | ~490 KB |
+| **📱 Web Remote** | Standalone **Zero-Install Web Remote, Power & OS Switcher** ([GitHub Pages](https://sdoolman.github.io/pch-toolkit/)) — talks directly to `:8008` (Stock OS) & `:8080` (Linux 4.9) with Pure Browser Relay boot. | 0 KB on device |
 | **🔑 `dropbear`** | Modern **SSH server** with key login and 1-hour automatic idle logout. | ~450 KB |
 | **🧰 `busybox`** | Modern **core utilities** (`wget`, `tar`, `top`, `grep`, `nc`, `tree`, `awk`, etc.). | ~1.8 MB |
 | **🌐 `curl`** | Modern **HTTP client** for fetching scripts, files, and triggering webhooks. | ~950 KB |
@@ -64,21 +64,14 @@ Open your computer terminal and paste the command below:
 
 ---
 
-## 📱 How to Use the Phone Web Remote
+## 📱 How to Use the Phone Web Remote (Zero Install)
 
-Once installed, you have two easy ways to open the remote control:
+Open this link on your phone or PC browser — **nothing needs to be installed on your Popcorn Hour**:
+👉 **[https://sdoolman.github.io/pch-toolkit/](https://sdoolman.github.io/pch-toolkit/)**
 
-### 1. Hosted Web Remote (Recommended)
-Open this link on your phone or PC browser:  
-👉 **[https://sdoolman.github.io/pch-toolkit/controller.html](https://sdoolman.github.io/pch-toolkit/controller.html)**
-
-Type your Popcorn Hour IP address in the top box (it remembers it for next time). Every button press sends the command directly over your home Wi-Fi to your player.
-
-### 2. Directly from your Device
-You can also open the remote hosted right on your Popcorn Hour:
-```text
-http://<YOUR_PCH_IP>:7000/controller
-```
+* **Live OS Indicator:** Automatically detects Stock Syabas OS (`:8008`), Modern Linux 4.9 (`:8080`), or Offline/Deep Off and grays out irrelevant buttons.
+* **Power Control:** 1-click **Wake** (LED White), **Standby** (LED Amber/Red, wakeable over LAN), and **Deep Off** (~1W Red LED).
+* **Zero-USB Linux 4.9 Boot:** Click **Boot Linux 4.9** to relay `kjump.ko` + `vmlinux.bin` straight from your browser into A-210 RAM (~0.4s over LAN) and jump cleanly with a live progress bar — and click **Stock OS** to return anytime.
 
 ---
 

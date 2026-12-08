@@ -13,7 +13,6 @@ on:
         type: choice
         options:
           - all
-          - remote
           - stremio
           - busybox
           - dropbear

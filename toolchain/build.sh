@@ -2,7 +2,6 @@
 # ==============================================================================
 # Popcorn Hour (MIPSEL) All-Essentials Suite Build Script
 # Targets:
-#   - pch-remote      (Rust Web Remote Daemon)
 #   - pch-stremio     (Rust Direct-Play Media Server)
 #   - busybox         (Modern coreutils: wget, tar, top, ps, nc, etc.)
 #   - dropbear        (Modern SSH server & key generator)
@@ -65,15 +64,6 @@ rustflags = [
     "-C", "link-arg=-no-pie"
 ]
 EOF
-}
-
-build_remote() {
-    echo -e "\n\033[1;32m[*] Building Rust pch-remote...\033[0m"
-    setup_rust_musl
-    cargo +nightly build -p pch-remote --target mipsel-unknown-linux-musl --release
-    $STRIP -s target/mipsel-unknown-linux-musl/release/pch-remote
-    cp -f target/mipsel-unknown-linux-musl/release/pch-remote "$OUT_DIR/pch_remote"
-    echo -e "\033[1;32m[✓] pch_remote ready: $OUT_DIR/pch_remote\033[0m"
 }
 
 build_stremio() {
@@ -226,7 +216,6 @@ case "$TOOL" in
         build_micropython
         ;;
     all)
-        build_remote
         build_stremio
         build_busybox
         build_dropbear
@@ -240,7 +229,7 @@ case "$TOOL" in
         ;;
     *)
         echo "Unknown tool: $TOOL"
-        echo "Available tools: all, remote, stremio, busybox, dropbear, curl, nano, micropython"
+        echo "Available tools: all, stremio, busybox, dropbear, curl, nano, micropython"
         exit 1
         ;;
 esac

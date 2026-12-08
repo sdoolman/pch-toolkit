@@ -161,6 +161,15 @@
             box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
         }
 
+        .btn:disabled {
+            opacity: 0.28;
+            filter: grayscale(100%);
+            cursor: not-allowed;
+            pointer-events: none;
+            box-shadow: none;
+            transform: none;
+        }
+
         .btn-power {
             background: rgba(239, 68, 68, 0.2);
             color: #fca5a5;
@@ -237,6 +246,11 @@
             background: rgba(239, 68, 68, 0.2);
             color: #fca5a5;
             border-color: rgba(239, 68, 68, 0.4);
+        }
+        .os-pill.transitioning {
+            background: rgba(234, 179, 8, 0.2);
+            color: #fde047;
+            border-color: rgba(234, 179, 8, 0.45);
         }
 
         .grid-2 {
@@ -364,66 +378,63 @@
         <div class="system-panel">
             <div class="system-panel-header">
                 <span>Power &amp; OS Control</span>
-                <div style="display:flex;align-items:center;gap:6px;">
-                    <span id="osPill" class="os-pill">Checking...</span>
-                    <button class="btn" style="padding:3px 8px;font-size:0.72rem;border-radius:8px;" onclick="refreshStatus()" title="Refresh OS Status">&#8635;</button>
-                </div>
+                <span id="osPill" class="os-pill">Checking...</span>
             </div>
             <div class="grid-3">
-                <button class="btn btn-wake" onclick="sendPower('on')" title="Wake from Network Standby (White LED)">Wake</button>
-                <button class="btn btn-standby" onclick="sendPower('standby')" title="Network Standby (Amber/Red LED, wakeable via LAN)">Standby</button>
-                <button class="btn btn-power" onclick="sendPower('off')" title="Deep Power-Off (~1W Solid Red LED, wakes via IR/button)">Deep Off</button>
+                <button class="btn btn-wake" data-requires="stock" onclick="sendPower('on')" title="Wake from Network Standby (White LED)">Wake</button>
+                <button class="btn btn-standby" data-requires="any-online" onclick="sendPower('standby')" title="Network Standby (Amber/Red LED, wakeable via LAN)">Standby</button>
+                <button class="btn btn-power" data-requires="any-online" onclick="sendPower('off')" title="Deep Power-Off (~1W Solid Red LED, wakes via IR/button)">Deep Off</button>
             </div>
             <div class="grid-2">
-                <button class="btn btn-linux" onclick="switchOS('linux49')" title="In-RAM kjump to Modern Linux 4.9">Boot Linux 4.9</button>
-                <button class="btn btn-setup" onclick="switchOS('stock')" title="Clean warm reboot back to Stock Syabas OS">Stock OS</button>
+                <button class="btn btn-linux" data-requires="stock" onclick="switchOS('linux49')" title="In-RAM kjump to Modern Linux 4.9">Boot Linux 4.9</button>
+                <button class="btn btn-setup" data-requires="linux49" onclick="switchOS('stock')" title="Clean warm reboot back to Stock Syabas OS">Stock OS</button>
             </div>
         </div>
 
         <!-- Top System Row -->
         <div class="grid-3">
-            <button class="btn btn-power" onclick="sendCmd('power')">Power</button>
-            <button class="btn" onclick="sendCmd('home')">Home <span class="key-hint">(H)</span></button>
-            <button class="btn btn-setup" onclick="sendCmd('setup')">Setup <span class="key-hint">(S)</span></button>
+            <button class="btn btn-power" data-requires="stock" onclick="sendCmd('power')">Power</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('home')">Home <span class="key-hint">(H)</span></button>
+            <button class="btn btn-setup" data-requires="stock" onclick="sendCmd('setup')">Setup <span class="key-hint">(S)</span></button>
         </div>
 
         <!-- Secondary Navigation -->
         <div class="grid-3">
-            <button class="btn" onclick="sendCmd('return')">Back <span class="key-hint">(Esc)</span></button>
-            <button class="btn" onclick="sendCmd('info')">Info <span class="key-hint">(I)</span></button>
-            <button class="btn" onclick="sendCmd('menu')">Menu <span class="key-hint">(M)</span></button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('return')">Back <span class="key-hint">(Esc)</span></button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('info')">Info <span class="key-hint">(I)</span></button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('menu')">Menu <span class="key-hint">(M)</span></button>
         </div>
 
         <!-- D-PAD -->
         <div class="dpad-container">
-            <button class="btn dpad-btn dpad-up" id="btn-up" onclick="sendCmd('up')">&#9650;</button>
-            <button class="btn dpad-btn dpad-left" id="btn-left" onclick="sendCmd('left')">&#9664;</button>
-            <button class="btn dpad-btn dpad-center" id="btn-enter" onclick="sendCmd('enter')">OK</button>
-            <button class="btn dpad-btn dpad-right" id="btn-right" onclick="sendCmd('right')">&#9654;</button>
-            <button class="btn dpad-btn dpad-down" id="btn-down" onclick="sendCmd('down')">&#9660;</button>
+            <button class="btn dpad-btn dpad-up" id="btn-up" data-requires="stock" onclick="sendCmd('up')">&#9650;</button>
+            <button class="btn dpad-btn dpad-left" id="btn-left" data-requires="stock" onclick="sendCmd('left')">&#9664;</button>
+            <button class="btn dpad-btn dpad-center" id="btn-enter" data-requires="stock" onclick="sendCmd('enter')">OK</button>
+            <button class="btn dpad-btn dpad-right" id="btn-right" data-requires="stock" onclick="sendCmd('right')">&#9654;</button>
+            <button class="btn dpad-btn dpad-down" id="btn-down" data-requires="stock" onclick="sendCmd('down')">&#9660;</button>
         </div>
 
         <!-- Color Buttons -->
         <div class="grid-4">
-            <button class="btn btn-color c-red" onclick="sendCmd('red')">Red</button>
-            <button class="btn btn-color c-green" onclick="sendCmd('green')">Green</button>
-            <button class="btn btn-color c-yellow" onclick="sendCmd('yellow')">Yellow</button>
-            <button class="btn btn-color c-blue" onclick="sendCmd('blue')">Blue</button>
+            <button class="btn btn-color c-red" data-requires="stock" onclick="sendCmd('red')">Red</button>
+            <button class="btn btn-color c-green" data-requires="stock" onclick="sendCmd('green')">Green</button>
+            <button class="btn btn-color c-yellow" data-requires="stock" onclick="sendCmd('yellow')">Yellow</button>
+            <button class="btn btn-color c-blue" data-requires="stock" onclick="sendCmd('blue')">Blue</button>
         </div>
 
         <!-- Volume Controls -->
         <div class="grid-3">
-            <button class="btn" onclick="sendCmd('vol_down')">Vol -</button>
-            <button class="btn" onclick="sendCmd('mute')">Mute</button>
-            <button class="btn" onclick="sendCmd('vol_up')">Vol +</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('vol_down')">Vol -</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('mute')">Mute</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('vol_up')">Vol +</button>
         </div>
 
         <!-- Playback Controls -->
         <div class="grid-4">
-            <button class="btn" onclick="sendCmd('prev')">|&#9664;</button>
-            <button class="btn" onclick="sendCmd('play')">&#9654;</button>
-            <button class="btn" onclick="sendCmd('pause')">&#10074;&#10074;</button>
-            <button class="btn" onclick="sendCmd('stop')">&#9632;</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('prev')">|&#9664;</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('play')">&#9654;</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('pause')">&#10074;&#10074;</button>
+            <button class="btn" data-requires="stock" onclick="sendCmd('stop')">&#9632;</button>
         </div>
 
         <!-- Keyboard Guide -->
@@ -445,28 +456,87 @@
         const osPill = document.getElementById('osPill');
         const toast = document.getElementById('toast');
         let toastTimeout = null;
+        let currentState = 'unknown'; // 'stock' | 'linux49' | 'offline' | 'transitioning' | 'unknown'
+        let transitionTarget = null;
+        let transitionUntil = 0;
+        let pollTimer = null;
+        let pollInFlight = false;
+
+        function applyBoardState(state, label) {
+            currentState = state;
+            if (state === 'linux49') {
+                statusDot.className = 'status-badge connected';
+                osPill.className = 'os-pill linux49';
+                osPill.textContent = label || 'Linux 4.9';
+            } else if (state === 'stock') {
+                statusDot.className = 'status-badge connected';
+                osPill.className = 'os-pill stock';
+                osPill.textContent = label || 'Stock OS';
+            } else if (state === 'transitioning') {
+                statusDot.className = 'status-badge sending';
+                osPill.className = 'os-pill transitioning';
+                osPill.textContent = label || 'Switching OS...';
+            } else if (state === 'offline') {
+                statusDot.className = 'status-badge error';
+                osPill.className = 'os-pill offline';
+                osPill.textContent = label || 'Offline / Deep Off';
+            } else {
+                statusDot.className = 'status-badge';
+                osPill.className = 'os-pill';
+                osPill.textContent = label || 'Enter IP';
+            }
+
+            document.querySelectorAll('button[data-requires]').forEach((btn) => {
+                const req = btn.getAttribute('data-requires');
+                let enabled = false;
+                if (req === 'stock') {
+                    enabled = (state === 'stock');
+                } else if (req === 'linux49') {
+                    enabled = (state === 'linux49');
+                } else if (req === 'any-online') {
+                    enabled = (state === 'stock' || state === 'linux49');
+                }
+                btn.disabled = !enabled;
+            });
+        }
+
+        function scheduleNextPoll() {
+            clearTimeout(pollTimer);
+            if (document.hidden || !ipInput.value.trim()) return;
+            const interval = (currentState === 'transitioning') ? 2000 : 4000;
+            pollTimer = setTimeout(refreshStatus, interval);
+        }
 
         // Load saved IP from localStorage if previously entered by user
         const savedIp = localStorage.getItem('pch_remote_ip');
         if (savedIp) {
             ipInput.value = savedIp;
-            statusDot.className = 'status-badge connected';
+            applyBoardState('unknown', 'Checking...');
             refreshStatus();
         } else {
-            osPill.textContent = 'Enter IP';
+            applyBoardState('unknown', 'Enter IP');
         }
 
-        // Store user-entered IP on input
+        // Store user-entered IP on input and start live polling
+        let ipDebounce = null;
         ipInput.addEventListener('input', () => {
             const val = ipInput.value.trim();
+            clearTimeout(ipDebounce);
             if (val) {
                 localStorage.setItem('pch_remote_ip', val);
-                statusDot.className = 'status-badge connected';
+                ipDebounce = setTimeout(refreshStatus, 500);
             } else {
                 localStorage.removeItem('pch_remote_ip');
-                statusDot.className = 'status-badge';
-                osPill.className = 'os-pill';
-                osPill.textContent = 'Enter IP';
+                clearTimeout(pollTimer);
+                applyBoardState('unknown', 'Enter IP');
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && ipInput.value.trim()) {
+                refreshStatus();
+            } else {
+                clearTimeout(pollTimer);
             }
         });
 
@@ -474,46 +544,58 @@
             toast.textContent = msg;
             toast.classList.add('show');
             clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2200);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 2500);
         }
 
         async function refreshStatus() {
             const ip = ipInput.value.trim();
-            if (!ip) return;
-            osPill.className = 'os-pill';
-            osPill.textContent = 'Checking...';
+            if (!ip || pollInFlight) return;
+            pollInFlight = true;
+
+            const inTransition = transitionTarget && Date.now() < transitionUntil;
 
             // 1. Check Modern Linux 4.9 Control CGI (:8080/cgi-bin/ctl)
             try {
                 const ctrl = new AbortController();
-                const t = setTimeout(() => ctrl.abort(), 2000);
+                const t = setTimeout(() => ctrl.abort(), 1800);
                 const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=status', { mode: 'cors', signal: ctrl.signal });
                 clearTimeout(t);
                 if (res.ok) {
                     const data = await res.json();
-                    statusDot.className = 'status-badge connected';
-                    osPill.className = 'os-pill linux49';
-                    osPill.textContent = 'Linux ' + (data.kernel || '4.9');
-                    return 'linux49';
+                    if (!inTransition || transitionTarget === 'linux49') {
+                        transitionTarget = null;
+                        applyBoardState('linux49', 'Linux ' + (data.kernel || '4.9'));
+                    }
+                    pollInFlight = false;
+                    scheduleNextPoll();
+                    return;
                 }
             } catch (e) {}
 
             // 2. Check Stock Syabas OS DavidBox API (:8008)
             try {
                 const ctrl2 = new AbortController();
-                const t2 = setTimeout(() => ctrl2.abort(), 2000);
+                const t2 = setTimeout(() => ctrl2.abort(), 1800);
                 await fetch('http://' + ip + ':8008/system?arg0=get_firmware_version', { mode: 'no-cors', signal: ctrl2.signal });
                 clearTimeout(t2);
-                statusDot.className = 'status-badge connected';
-                osPill.className = 'os-pill stock';
-                osPill.textContent = 'Stock OS';
-                return 'stock';
-            } catch (e2) {
-                statusDot.className = 'status-badge error';
-                osPill.className = 'os-pill offline';
-                osPill.textContent = 'Offline / Deep Off';
-                return 'offline';
+                if (!inTransition || transitionTarget === 'stock') {
+                    transitionTarget = null;
+                    applyBoardState('stock', 'Stock OS');
+                }
+                pollInFlight = false;
+                scheduleNextPoll();
+                return;
+            } catch (e2) {}
+
+            // 3. Unreachable (either mid-reboot or Deep Off)
+            if (inTransition) {
+                applyBoardState('transitioning', transitionTarget === 'linux49' ? 'Booting Linux 4.9...' : 'Rebooting to Stock OS...');
+            } else {
+                transitionTarget = null;
+                applyBoardState('offline', 'Offline / Deep Off');
             }
+            pollInFlight = false;
+            scheduleNextPoll();
         }
 
         async function sendPower(mode) {
@@ -531,13 +613,15 @@
             const labelMap = { on: 'Wake (LED White)', standby: 'Standby (LED Amber/Red)', off: 'Deep Power-Off (Red LED)' };
 
             // If currently on Linux 4.9 and user requested standby/off, warm-reboot to Stock OS first
-            if (mode !== 'on' && osPill.classList.contains('linux49')) {
+            if (mode !== 'on' && currentState === 'linux49') {
                 try {
                     const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
                     if (res.ok) {
-                        statusDot.className = 'status-badge connected';
+                        transitionTarget = 'stock';
+                        transitionUntil = Date.now() + 45000;
+                        applyBoardState('transitioning', 'Rebooting to Stock OS...');
                         showToast('Rebooting Linux 4.9 -> Stock OS (~25s)...');
-                        setTimeout(refreshStatus, 28000);
+                        scheduleNextPoll();
                         return;
                     }
                 } catch (e) {}
@@ -548,7 +632,7 @@
                 await fetch('http://' + ip + ':8008/system?arg0=send_key&arg1=' + encodeURIComponent(keyMap[mode]), { mode: 'no-cors' });
                 statusDot.className = 'status-badge connected';
                 showToast(labelMap[mode]);
-                setTimeout(refreshStatus, 3000);
+                setTimeout(refreshStatus, 2500);
             } catch (e2) {
                 statusDot.className = 'status-badge error';
                 showToast('Failed to reach ' + ip + ':8008');
@@ -567,31 +651,40 @@
                 : 'Warm-reboot from Linux 4.9 back to Stock Syabas OS? (~25s)';
             if (!confirm(promptMsg)) return;
 
-            statusDot.className = 'status-badge sending';
             if (target === 'stock') {
                 try {
                     const res = await fetch('http://' + ip + ':8080/cgi-bin/ctl?action=reboot', { mode: 'cors' });
                     if (res.ok) {
-                        statusDot.className = 'status-badge connected';
+                        transitionTarget = 'stock';
+                        transitionUntil = Date.now() + 45000;
+                        applyBoardState('transitioning', 'Rebooting to Stock OS...');
                         showToast('Rebooting to Stock OS (~25s)...');
-                        setTimeout(refreshStatus, 28000);
+                        scheduleNextPoll();
                         return;
                     }
                 } catch (err) {}
-                statusDot.className = 'status-badge error';
                 showToast('Linux 4.9 (:8080) not reachable on ' + ip);
                 return;
             }
 
-            // Boot Linux 4.9 directly via Stock OS DavidBox :8008 API
-            const cmd = 'killall -9 syb_framework gaya nmbd smbd upnpd transmission-daemon 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null || true; insmod /share/kjump.ko && echo load > /proc/kjump && sleep 1 && echo 1 > /proc/kjump';
+            // Boot Linux 4.9 directly via Stock OS DavidBox :8008 API:
+            // Step 1: ensure /share -> USB_DRIVE* symlink exists after cold boot
+            // Step 2: spawn detached subshell (trap '' HUP) so killing syb_framework doesn't abort kjump
+            const linkCmd = 'for d in /opt/sybhttpd/localhost.drives/USB_DRIVE*; do [ -d "$d" ] && ln -sfn "$d" /share && break; done';
+            const jumpCmd = "(trap '' HUP; sleep 1; killall -9 gaya nmbd smbd upnpd transmission-daemon syb_framework 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null; insmod /share/kjump.ko && echo load > /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
+
             try {
-                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(cmd) + '&arg2=4896', { mode: 'no-cors' });
-                statusDot.className = 'status-badge connected';
-                showToast('Booting Linux 4.9 (~9s)...');
-                setTimeout(refreshStatus, 11000);
+                transitionTarget = 'linux49';
+                transitionUntil = Date.now() + 35000;
+                applyBoardState('transitioning', 'Booting Linux 4.9...');
+                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(linkCmd) + '&arg2=4896', { mode: 'no-cors' });
+                await new Promise(r => setTimeout(r, 400));
+                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(jumpCmd) + '&arg2=4896', { mode: 'no-cors' });
+                showToast('Booting Linux 4.9 (~15-20s)...');
+                scheduleNextPoll();
             } catch (e2) {
-                statusDot.className = 'status-badge error';
+                transitionTarget = null;
+                applyBoardState('offline', 'Offline / Deep Off');
                 showToast('Failed to reach Stock OS (:8008) on ' + ip);
             }
         }
@@ -635,7 +728,7 @@
         }
 
         window.addEventListener('keydown', (e) => {
-            if (document.activeElement === ipInput) return;
+            if (document.activeElement === ipInput || currentState !== 'stock') return;
 
             let keyMapped = null;
             let btnId = null;

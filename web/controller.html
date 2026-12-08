@@ -667,25 +667,70 @@
                 return;
             }
 
-            // Boot Linux 4.9 directly via Stock OS DavidBox :8008 API:
-            // Step 1: ensure /share -> USB_DRIVE* symlink exists after cold boot
-            // Step 2: spawn detached subshell (trap '' HUP) so killing syb_framework doesn't abort kjump
-            const linkCmd = 'for d in /opt/sybhttpd/localhost.drives/USB_DRIVE*; do [ -d "$d" ] && ln -sfn "$d" /share && break; done';
-            const jumpCmd = "(trap '' HUP; sleep 1; killall -9 gaya nmbd smbd upnpd transmission-daemon syb_framework 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null; insmod /share/kjump.ko && echo load > /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
+            // Pure Browser Relay (Zero USB drive, Zero external server!):
+            // 1. Fetch kjump.ko + vmlinux.bin same-origin from GitHub Pages (./boot/)
+            // 2. Bootstrap tiny 1.4 KB gzipped MIPS HTTP-POST receiver (/tmp/rx) via :8008
+            // 3. POST both binaries directly to http://<ip>:9090 into /tmp/netboot/
+            // 4. Verify Gate 2 (Status: LOADED) and fire non-destructive in-RAM kjump
+            const RX_GZ_HEX = "1f8b0808b25d186b0203727800b5564d6c1b55109e7d6b3b6e7ee8969a62b595fa9cec3ac66a9c75705130165aa7c549d43409d415b72afe5912378ed7b5d76d1120566d0eb939c7485c4c7f42240ea6fcf6525a1581b820958adf0bca0509090eaed44a80849679eb75ed941601122b8d3c336fe67bdfbc995dbfd79f9b4a701c07ad87801b98f515a7408439b6017002142340c1010134ddc00314afe0d215502cf1a2cec481e24669a3299618e864e2b47c5c735d60126f0a7b2880cb5e7ffe473d0b0f785c769a9d401087bf3f46120c90680da4c07590e44de8b56adab4d2060456dd26df8c03f079cfa296317898f380c5bdb9f69b09020763e277e6d5410fbc53970c46efbdbab45683bdf06e5d5a35b0decb7569e53a8870ad1e14761037289e815199a05dc5d82ac65531a68af955861b80ab833eb9482e6e778811107aa58042ee988ad76710d2c0fd18461c480c843111e0dc164e1c202c3c67304ebf9a1790dbb2c8fcac8656bdbd1dfc3790b734caea7689049ca202efd75f141c6212b9cec2c7f529f8a83e011fd60fc107f518d6358a3545b01ec64bc67a1d10774835053be1148be87b1339330ea6e98c50388feb2ef19840440a6f0d3a4010256a909f704f01737bad59b83a387096c43c50ab0bd0257af19720f7bd96bd3e38895c04c4699e83419c6c3f8b6f7b3f66b37da685d67935e3e2f0788cef8863b602bbf0dceefa1bce6ffc2c4f9201263af27e371587642820ad00f4c1a3a2b9af4bf4c997c9c0e86db870af1f4002a078bb81177d2bfd445ac3f9100e903f4cc98f335c931a3522093512a42a718161f5c6dcd71ffcc5543ceb88b1fbde68268c3d70cbc341d6cfa1ee854f3ccdf72a613c867ea6f3a8ef443feba7028e5806f7175dcb78268a20ad2ac07c1b5dcbe2b34dfe588f02e34ca740d85e459befa73837ac5e86f33dd3d70c68e1c988b703f19a6fa123c6b01ae8fb3bbcb66e10b4a175c62dcc988bcd9de2c1778bb47c53e8e319ef00dbc71973bb2e89127e0cee98597f06fb97c7fe47c12d06852cf653f1b4f87c8e7ce73017e0c6390a63911948d8f3deb40fc3b8653f82f6244ce0596570fe32a20316fcdb51a788bd0d1c88bb003f9b8ae0132e108031e3194858353f0d872c9fd400e8c658b676d31c134d382477c3f2fe2e3004423f2b335cea21affa1a678161ddc57eb2bc6fcd9ac0787e6d5edfc9f12ef122d7250660c39ad94b6c3ed714f802e70a7dd5819500e902ba3b287cc9f7acdce07d810d22d13922c99458e7bc4a0908b7fd41e138e9c1b31a106ef1407991a3e3811eefb835832c96f5c09ac5d139ac5bd9cbfad4eec91cb96c1edfd53abf33787eac9fd7ac6f554664b26ee93f0c4a018ab37cbedeecf11ceaebd54d5cf3ad26c8b0be541c2ea87a5ad3f4e1c51395a562685143cc2dfe534bf95ca1722694ce15d87e33b3c9c999e9a394e9b333479374f86425a7b7f43648d3de9a3c914cce0e8743611a91653a96cad217d49315b5acf775c73319b55c1e3aa815f492961f8ae7f3dae9a199526e3e5788d2e043d6674bb953295d1d9a56f5d35a69314af55245edeb66416a411f9a520bf3fa4294ca96aba066f49c866899bc56c6a8beee0e3e23c867e6703b35f972518dd254b198cf65522c6df844592bfcbf34c3071ec2f395feb29ed22be5fe68bfb6d8ff1a6ce11da1d31ab5a1fe23bf23aabea065cb51ca5ab69fda0d7e48f0849acaaa250cee3caa7f5df8839a81cff8c183511a189f3ef6040d874323568123e170784486f8765c9f2f5480eb62970b1e42e585b25ed25369081d999c3d1a4aa5732fe553f36508e9ea191d42252d9bd253104a97d195d19696902c84102194d2f5522e5dd1555c58caaae9ca3c4b7e7204fef1d38312c44f22b977ef69de795a8fdbb677dbf71f7657b9897137d94dc5d98e6bdd5fa81dc7f01a4e05056095fc352e60635b7fecd67dc94ebe2f6ec8c6936d9bddb7f674f0e36c790ae5ae696a2dff1beece3b55fbee96d8728f0378dbbdf53cb88e5ffebeb8e403e2fe047c6c7a2d680a0000";
+            const oob = (cmd) => fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(cmd) + '&arg2=4896', { mode: 'no-cors' });
 
             try {
                 transitionTarget = 'linux49';
-                transitionUntil = Date.now() + 35000;
+                transitionUntil = Date.now() + 55000;
+                applyBoardState('transitioning', 'Fetching kernel...');
+                showToast('Downloading kjump.ko & vmlinux.bin...');
+
+                const [kjumpRes, vmlRes] = await Promise.all([
+                    fetch('./boot/kjump.ko'),
+                    fetch('./boot/vmlinux.bin')
+                ]);
+                if (!kjumpRes.ok || !vmlRes.ok) {
+                    throw new Error('Failed to fetch ./boot/ assets');
+                }
+                const [kjumpBuf, vmlBuf] = await Promise.all([
+                    kjumpRes.arrayBuffer(),
+                    vmlRes.arrayBuffer()
+                ]);
+
+                applyBoardState('transitioning', 'Starting RAM receiver...');
+                await oob('killall rx 2>/dev/null; rm -rf /tmp/netboot /tmp/rx /tmp/rx.gz; mkdir -p /tmp/netboot');
+
+                const chunkBytes = 160;
+                for (let i = 0; i < RX_GZ_HEX.length; i += chunkBytes * 2) {
+                    let oct = '';
+                    const slice = RX_GZ_HEX.slice(i, i + chunkBytes * 2);
+                    for (let j = 0; j < slice.length; j += 2) {
+                        const b = parseInt(slice.slice(j, j + 2), 16);
+                        oct += '\\' + b.toString(8).padStart(3, '0');
+                    }
+                    const op = (i === 0) ? '>' : '>>';
+                    await oob("printf '" + oct + "' " + op + ' /tmp/rx.gz');
+                }
+                await oob('/bin/busybox gunzip -c /tmp/rx.gz > /tmp/rx && chmod 755 /tmp/rx && /tmp/rx >/dev/null 2>&1 &');
+                await new Promise(r => setTimeout(r, 900));
+
+                applyBoardState('transitioning', 'Uploading kjump.ko...');
+                const r1 = await fetch('http://' + ip + ':9090/kjump.ko', { method: 'POST', mode: 'cors', body: kjumpBuf });
+                if (!r1.ok) throw new Error('kjump.ko upload failed');
+
+                applyBoardState('transitioning', 'Uploading Linux 4.9 (7.5 MB)...');
+                showToast('Relaying Linux 4.9 to A-210 RAM...');
+                const r2 = await fetch('http://' + ip + ':9090/vmlinux.bin', { method: 'POST', mode: 'cors', body: vmlBuf });
+                if (!r2.ok) throw new Error('vmlinux.bin upload failed');
+
+                await fetch('http://' + ip + ':9090/quit', { method: 'POST', mode: 'cors', body: '' }).catch(() => {});
+
                 applyBoardState('transitioning', 'Booting Linux 4.9...');
-                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(linkCmd) + '&arg2=4896', { mode: 'no-cors' });
-                await new Promise(r => setTimeout(r, 400));
-                await fetch('http://' + ip + ':8008/system?arg0=insert_key&arg1=' + encodeURIComponent(jumpCmd) + '&arg2=4896', { mode: 'no-cors' });
-                showToast('Booting Linux 4.9 (~15-20s)...');
+                showToast('Verified in RAM! Jumping to Linux 4.9 (~15s)...');
+                const jumpCmd = "(trap '' HUP; sleep 1; ln -sfn /tmp/netboot /share; killall -9 gaya nmbd smbd upnpd transmission-daemon syb_framework 2>/dev/null; sync; echo 3 > /proc/sys/vm/drop_caches; rmmod kjump 2>/dev/null; insmod /share/kjump.ko && echo load > /proc/kjump && grep -q 'Status: LOADED' /proc/kjump && sleep 1 && echo 1 > /proc/kjump) >/dev/null 2>&1 &";
+                await oob(jumpCmd);
                 scheduleNextPoll();
             } catch (e2) {
                 transitionTarget = null;
-                applyBoardState('offline', 'Offline / Deep Off');
-                showToast('Failed to reach Stock OS (:8008) on ' + ip);
+                applyBoardState('stock', 'Stock OS');
+                showToast('Boot failed: ' + (e2.message || 'Check insecure content permission'));
+                scheduleNextPoll();
             }
         }
 

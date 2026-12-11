@@ -18,7 +18,7 @@ These classic media players still have great video hardware that plays 1080p mov
 
 | Tool | What it does | Size |
 | :--- | :--- | :--- |
-| **📱 Web Remote** | Standalone **Zero-Install Web Remote, Power & OS Switcher** ([GitHub Pages](https://sdoolman.github.io/pch-toolkit/)) — talks directly to `:8008` (Stock OS) & `:8080` (Linux 4.9) with Pure Browser Relay boot. | 0 KB on device |
+| **📱 Web Remote & OS Manager** | Standalone **Zero-Install Web Remote, Power & 2-Stage OS Boot Manager** ([GitHub Pages](https://sdoolman.github.io/pch-toolkit/)) — talks directly to `:8008` (Stock OS) & `:8080` (Linux 4.9 / OpenWrt) with Pure Browser Relay boot. | 0 KB on device |
 | **🔑 `dropbear`** | Modern **SSH server** with key login and 1-hour automatic idle logout. | ~450 KB |
 | **🧰 `busybox`** | Modern **core utilities** (`wget`, `tar`, `top`, `grep`, `nc`, `tree`, `awk`, etc.). | ~1.8 MB |
 | **🌐 `curl`** | Modern **HTTP client** for fetching scripts, files, and triggering webhooks. | ~950 KB |
@@ -64,14 +64,17 @@ Open your computer terminal and paste the command below:
 
 ---
 
-## 📱 How to Use the Phone Web Remote (Zero Install)
+## 📱 How to Use the Phone Web Remote & OS Boot Manager (Zero Install)
 
 Open this link on your phone or PC browser — **nothing needs to be installed on your Popcorn Hour**:
 👉 **[https://sdoolman.github.io/pch-toolkit/](https://sdoolman.github.io/pch-toolkit/)**
 
-* **Live OS Indicator:** Automatically detects Stock Syabas OS (`:8008`), Modern Linux 4.9 (`:8080`), or Offline/Deep Off and grays out irrelevant buttons.
-* **Power Control:** 1-click **Wake** (LED White), **Standby** (LED Amber/Red, wakeable over LAN), and **Deep Off** (~1W Red LED).
-* **Zero-USB Linux 4.9 Boot:** Click **Boot Linux 4.9** to relay `kjump.ko` + `vmlinux.bin` straight from your browser into A-210 RAM (~0.4s over LAN) and jump cleanly with a live progress bar — and click **Stock OS** to return anytime.
+* **Live 3-State OS Detection:** Automatically detects **Stock Syabas OS** (`:8008`), **Linux 4.9 Minimal** (`:8080`), **OpenWrt 24.10.1** (`:8080` + LuCI `:80`), or **Offline / Deep Off**, automatically enabling/disabling Power Controls, Media Remote, Boot/Launch, LuCI UI, and Stock OS reboot to match the active OS.
+* **Power Control (Stock OS):** 1-click **Wake** (LED White), **Standby** (LED Amber/Red, wakeable over LAN), and **Deep Off** (~1W Red LED).
+* **Zero-USB 2-Stage In-RAM OS Boot (Non-Destructive):**
+  * **Linux 4.9 LTS (Minimal / Recovery):** Relays `kjump.ko` + `vmlinux.bin` (~8.6 MB) straight from your browser into A-210 RAM (~0.4s over LAN) and boots in **~16s** with BusyBox, Dropbear SSH (`:22`), and Telnet (`:2323`).
+  * **OpenWrt 24.10.1 (Diskless / Extroot):** Streams the LZO-compressed SquashFS (`4.5 MB`, pre-seeded Ed25519 SSH host key, trimmed router services) into RAM and `switch_root`s into full OpenWrt (**~31s** from Stage 1) with **LuCI Web UI (`:80`)**, **Dropbear SSH (`:22`)**, `opkg`, and automatic USB/SATA extroot support.
+  * **1-Click Clean Warm Reboot to Stock OS:** Click **Stock OS** from either Linux 4.9 or OpenWrt to quiesce Ethernet DMA, restore Yamon's crossbar remap table, and warm-reboot cleanly back to Stock Syabas OS (**~46s**, zero power cycles, NAND untouched).
 
 ---
 

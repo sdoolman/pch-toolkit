@@ -349,8 +349,8 @@
             </div>
             <div class="grid-3">
                 <button class="btn btn-wake" data-requires="stock" onclick="sendPower('on')" title="Wake from Network Standby (White LED)">Wake</button>
-                <button class="btn btn-standby" data-requires="any-online" onclick="sendPower('standby')" title="Network Standby (Amber/Red LED)">Standby</button>
-                <button class="btn btn-power" data-requires="any-online" onclick="sendPower('off')" title="Deep Power-Off (~1W Red LED)">Deep Off</button>
+                <button class="btn btn-standby" data-requires="stock" onclick="sendPower('standby')" title="Network Standby (Amber/Red LED)">Standby</button>
+                <button class="btn btn-power" data-requires="stock" onclick="sendPower('off')" title="Deep Power-Off (~1W Red LED)">Deep Off</button>
             </div>
 
             <div class="section-head">
@@ -504,7 +504,13 @@
         function updateProfileUi() {
             const p = getSelectedProfile();
             profileDesc.textContent = p.description;
-            btnBoot.textContent = (currentState === 'linux49' && p.rootfsUrl) ? 'Launch ' + p.shortName.split(' ')[0] : 'Boot ' + p.shortName.split(' ')[0];
+            if (currentState === p.expectedOs) {
+                btnBoot.textContent = 'Active';
+            } else if (currentState === 'linux49' && p.rootfsUrl) {
+                btnBoot.textContent = 'Launch ' + p.shortName.split(' ')[0];
+            } else {
+                btnBoot.textContent = 'Boot ' + p.shortName.split(' ')[0];
+            }
             updateButtons();
         }
 
@@ -538,6 +544,7 @@
             const isModern = (currentState === 'linux49' || currentState === 'openwrt');
             const isOnline = (currentState === 'stock' || isModern);
 
+            osTarget.disabled = (currentState === 'transitioning');
             remoteCard.classList.toggle('inactive', currentState !== 'stock');
             remoteSub.textContent = (currentState === 'stock') ? 'Active in Stock OS' : 'Disabled outside Stock OS';
 
@@ -588,7 +595,7 @@
         function scheduleNextPoll() {
             clearTimeout(pollTimer);
             if (document.hidden || !ipInput.value.trim()) return;
-            const interval = (currentState === 'transitioning') ? 2000 : 4000;
+            const interval = (currentState === 'transitioning') ? 1200 : 4000;
             pollTimer = setTimeout(refreshStatus, interval);
         }
 
@@ -643,12 +650,13 @@
 
             // 1. Check Modern Linux / OpenWrt Control CGI (:8080)
             const ctl = await probeCtl(ip, 1800);
+            const stillInTransition = transitionTarget && Date.now() < transitionUntil;
             if (ctl && ctl.status === 'ok') {
                 const detected = (ctl.os === 'openwrt') ? 'openwrt' : 'linux49';
                 const label = (detected === 'openwrt')
                     ? ('OpenWrt ' + (ctl.release || '24.10.1'))
                     : ('Linux ' + (ctl.kernel ? ctl.kernel.split('-')[0] : '4.9') + ' Minimal');
-                if (!inTransition || transitionTarget === detected) {
+                if (!stillInTransition || transitionTarget === detected) {
                     const arrived = (transitionTarget === detected);
                     transitionTarget = null;
                     applyBoardState(detected, label);
@@ -659,27 +667,30 @@
                 return;
             }
 
-            // 2. Check Stock Syabas OS (:8008)
-            try {
-                const ctrl2 = new AbortController();
-                const t2 = setTimeout(() => ctrl2.abort(), 1800);
-                await fetch('http://' + ip + ':8008/system?arg0=get_firmware_version', { mode: 'no-cors', signal: ctrl2.signal });
-                clearTimeout(t2);
-                if (!inTransition || transitionTarget === 'stock') {
-                    const arrived = (transitionTarget === 'stock');
-                    transitionTarget = null;
-                    applyBoardState('stock', 'Stock OS');
-                    if (arrived) setProgress('Stock OS online!', 100, 'ok');
-                }
-                pollInFlight = false;
-                scheduleNextPoll();
-                return;
-            } catch (e2) {}
+            // 2. Check Stock Syabas OS (:8008) — skip while transitioning to Linux 4.9 / OpenWrt
+            if (!stillInTransition || transitionTarget === 'stock') {
+                try {
+                    const ctrl2 = new AbortController();
+                    const t2 = setTimeout(() => ctrl2.abort(), 1800);
+                    await fetch('http://' + ip + ':8008/system?arg0=get_firmware_version', { mode: 'no-cors', signal: ctrl2.signal });
+                    clearTimeout(t2);
+                    const nowInTransition = transitionTarget && Date.now() < transitionUntil;
+                    if (!nowInTransition || transitionTarget === 'stock') {
+                        const arrived = (transitionTarget === 'stock');
+                        transitionTarget = null;
+                        applyBoardState('stock', 'Stock OS');
+                        if (arrived) setProgress('Stock OS online!', 100, 'ok');
+                    }
+                    pollInFlight = false;
+                    scheduleNextPoll();
+                    return;
+                } catch (e2) {}
+            }
 
             // 3. Unreachable
-            if (inTransition) {
+            if (transitionTarget && Date.now() < transitionUntil) {
                 const elapsed = Math.max(0, Date.now() - transitionStart);
-                const expected = (transitionTarget === 'stock') ? 32000 : 25000;
+                const expected = (transitionTarget === 'stock') ? 46000 : (transitionTarget === 'openwrt' ? 20000 : 16000);
                 const basePct = (transitionTarget === 'stock') ? 20 : 80;
                 const livePct = Math.min(97, basePct + (elapsed / expected) * (97 - basePct));
                 const msg = (transitionTarget === 'stock')
@@ -709,7 +720,7 @@
                 if (res.ok) {
                     transitionTarget = 'stock';
                     transitionStart = Date.now();
-                    transitionUntil = Date.now() + 55000;
+                    transitionUntil = Date.now() + 90000;
                     applyBoardState('transitioning', 'Rebooting to Stock OS...');
                     setProgress('Waiting for Stock OS...', 25, '');
                     scheduleNextPoll();
@@ -726,10 +737,7 @@
             const keyMap = { on: 'power_on', standby: 'suspend', off: 'power_off' };
             const labelMap = { on: 'Wake sent (LED White)', standby: 'Standby sent (LED Amber/Red)', off: 'Deep Power-Off sent (Red LED)' };
 
-            if (mode !== 'on' && (currentState === 'linux49' || currentState === 'openwrt')) {
-                await rebootToStock();
-                return;
-            }
+            if (currentState !== 'stock') return;
             try {
                 await fetch('http://' + ip + ':8008/system?arg0=send_key&arg1=' + encodeURIComponent(keyMap[mode]), { mode: 'no-cors' });
                 statusDot.className = 'status-dot connected';
@@ -825,7 +833,7 @@
             try {
                 transitionTarget = profile.expectedOs;
                 transitionStart = Date.now();
-                transitionUntil = Date.now() + (profile.rootfsUrl ? 95000 : 55000);
+                transitionUntil = Date.now() + (profile.rootfsUrl ? 120000 : 60000);
                 applyBoardState('transitioning', 'Booting ' + profile.shortName + '...');
 
                 // Stage 1: Jump from Stock OS -> Linux 4.9 (skip if already in Linux 4.9 Minimal!)
@@ -852,6 +860,7 @@
                 if (profile.rootfsUrl) {
                     await relayStage2Rootfs(ip, profile);
                     transitionStart = Date.now();
+                    transitionUntil = Date.now() + 90000;
                     setProgress('Switching root to ' + profile.shortName + '...', 88, '');
                     await new Promise((r) => setTimeout(r, 3000));
                     scheduleNextPoll();
